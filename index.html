@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="ur">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zee Bouncing Ball Game</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;font-family:Arial,sans-serif}
+  body{background:#0f172a;color:white;display:flex;flex-direction:column;align-items:center;padding:15px;min-height:100vh}
+  h1{font-size:26px;text-align:center;margin:5px 0}
+  .top{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;background:#1e293b;padding:10px 15px;border-radius:12px;margin:10px 0}
+  .top b{color:#facc15}
+  #gameBox{position:relative;width:100%;max-width:480px;height:520px;background:#1e293b;border-radius:16px;overflow:hidden;border:2px solid #334155}
+  canvas{width:100%;height:100%;display:block;background:#0f172a}
+  #overlay{position:absolute;inset:0;background:rgba(0,0,0,0.82);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;z-index:10}
+  #overlay h2{font-size:30px;color:#fdba74;margin-bottom:10px}
+  #overlay p{color:#cbd5e1;font-size:15px;line-height:1.5;margin-bottom:18px}
+  #startBtn{background:#f59e0b;color:#451a03;border:none;padding:13px 28px;font-size:18px;font-weight:bold;border-radius:12px;cursor:pointer}
+  #startBtn:hover{background:#fbbf24}
+  .hint{margin-top:12px;color:#94a3b8;font-size:13px;text-align:center}
+</style>
+</head>
+<body>
+
+<h1>🎮 Zee Bouncing Ball Game</h1>
+
+<div class="top">
+  <div>SCORE: <b id="score">0</b></div>
+  <div>LEVEL: <b id="level">Easy</b></div>
+  <div>LIVES: <b id="lives">❤️❤️❤️</b></div>
+  <div>BEST: <b id="best">0</b></div>
+</div>
+
+<div id="gameBox">
+  <canvas id="game" width="480" height="520"></canvas>
+  <div id="overlay">
+    <h2>Zee Bouncing<br>Ball Game</h2>
+    <p>5 level hain: Easy se Hardest tak. Gend se saray blocks tor do, phir agla level shuru.</p>
+    <button id="startBtn" onclick="startGame()">Shuru karo</button>
+  </div>
+</div>
+
+<p class="hint">Ungli ya mouse se paddle hilao. Keyboard: ← → ya A / D</p>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const overlay = document.getElementById('overlay');
+const scoreEl = document.getElementById('score');
+const levelEl = document.getElementById('level');
+const livesEl = document.getElementById('lives');
+const bestEl = document.getElementById('best');
+
+let levels = [
+  {name:'Easy', speed:3, rows:2},
+  {name:'Medium', speed:4, rows:3},
+  {name:'Hard', speed:5, rows:3},
+  {name:'Harder', speed:6, rows:4},
+  {name:'Hardest', speed:7, rows:4},
+];
+let levelIndex = 0;
+let score = 0;
+let lives = 3;
+let best = localStorage.getItem('zeeBallBest') || 0;
+bestEl.textContent = best;
+
+let paddle = {w:90, h:12, x:195, y:490};
+let ball = {x:240, y:470, r:9, dx:3, dy:-3};
+let bricks = [];
+let playing = false;
+
+function makeBricks(rows){
+  bricks = [];
+  let cols = 6;
+  let bw = 68, bh = 22, gap = 8, startX = 12, startY = 50;
+  let colors = ['#ef4444','#f97316','#eab308','#22c55e','#3b82f6','#a855f7'];
+  for(let r=0;r<rows;r++){
+    for(let c=0;c<cols;c++){
+      bricks.push({x:startX + c*(bw+gap), y:startY + r*(bh+gap), w:bw, h:bh, alive:true, color:colors[(r+c)%colors.length]});
+    }
+  }
+}
+makeBricks(2);
+
+function startGame(){
+  overlay.style.display = 'none';
+  levelIndex = 0;
+  score = 0;
+  lives = 3;
+  playing = true;
+  resetBall();
+  makeBricks(levels[0].rows);
+  updateUI();
+}
+
+function resetBall(){
+  ball.x = paddle.x + paddle.w/2;
+  ball.y = 470;
+  let s = levels[levelIndex].speed;
+  ball.dx = s;
+  ball.dy = -s;
+}
+
+function updateUI(){
+  scoreEl.textContent = score;
+  levelEl.textContent = levels[levelIndex].name;
+  livesEl.textContent = '❤️'.repeat(lives);
+  if(score > best){ best = score; localStorage.setItem('zeeBallBest', best); bestEl.textContent = best; }
+}
+
+canvas.addEventListener('mousemove', e=>{
+  let rect = canvas.getBoundingClientRect();
+  let x = (e.clientX - rect.left) * (canvas.width / rect.width);
+  paddle.x = x - paddle.w/2;
+  if(paddle.x < 0) paddle.x = 0;
+  if(paddle.x + paddle.w > canvas.width) paddle.x = canvas.width - paddle.w;
+});
+canvas.addEventListener('touchmove', e=>{
+  e.preventDefault();
+  let rect = canvas.getBoundingClientRect();
+  let x = (e.touches[0].clientX - rect.left) * (canvas.width / rect.width);
+  paddle.x = x - paddle.w/2;
+},{passive:false});
+
+document.addEventListener('keydown', e=>{
+  if(e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') paddle.x -= 25;
+  if(e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') paddle.x += 25;
+  if(e.key === 'Enter' && !playing) startGame();
+  if(paddle.x < 0) paddle.x = 0;
+  if(paddle.x + paddle.w > canvas.width) paddle.x = canvas.width - paddle.w;
+});
+
+function draw(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  bricks.forEach(b=>{
+    if(b.alive){
+      ctx.fillStyle = b.color;
+      ctx.fillRect(b.x, b.y, b.w, b.h);
+      ctx.fillStyle = 'rgba(255,255,255,0.3)';
+      ctx.fillRect(b.x, b.y, b.w, 5);
+    }
+  });
+  ctx.fillStyle = '#38bdf8';
+  ctx.fillRect(paddle.x, paddle.y, paddle.w, paddle.h);
+  ctx.fillStyle = '#facc15';
+  ctx.beginPath();
+  ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI*2);
+  ctx.fill();
+}
+
+function update(){
+  if(!playing) return;
+  ball.x += ball.dx;
+  ball.y += ball.dy;
+  if(ball.x < ball.r || ball.x > canvas.width - ball.r) ball.dx = -ball.dx;
+  if(ball.y < ball.r) ball.dy = -ball.dy;
+  if(ball.y + ball.r >= paddle.y && ball.y + ball.r <= paddle.y + 15 && ball.x >= paddle.x && ball.x <= paddle.x + paddle.w){
+    ball.dy = -Math.abs(ball.dy);
+    ball.y = paddle.y - ball.r - 1;
+  }
+  bricks.forEach(b=>{
+    if(b.alive && ball.x > b.x && ball.x < b.x + b.w && ball.y - ball.r < b.y + b.h && ball.y + ball.r > b.y){
+      b.alive = false;
+      ball.dy = -ball.dy;
+      score += 10;
+      updateUI();
+    }
+  });
+  if(bricks.every(b=>!b.alive)){
+    if(levelIndex < levels.length - 1){
+      levelIndex++;
+      makeBricks(levels[levelIndex].rows);
+      resetBall();
+      updateUI();
+      alert('Mubarak! Level ' + levels[levelIndex].name + ' shuru!');
+    } else {
+      playing = false;
+      alert('WAH! Tum ne sari 5 levels jeet li! Score: ' + score);
+      overlay.style.display = 'flex';
+    }
+  }
+  if(ball.y > canvas.height){
+    lives--;
+    updateUI();
+    if(lives <= 0){
+      playing = false;
+      alert('Game Over! Score: ' + score);
+      overlay.style.display = 'flex';
+    } else {
+      resetBall();
+    }
+  }
+}
+
+function loop(){
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>
